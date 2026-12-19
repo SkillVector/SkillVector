@@ -1,0 +1,13 @@
+{
+  "worktree": {
+    "setup": "git submodule update --init --recursive"
+  },
+  "metadataGeneration": {
+    "branchName": {
+      "instructions": "分支要以feat/，fix/或者docs/开头，分支名称不允许超过4个单词"
+    },
+    "commitMessage": {
+      "instructions": "提交消息要注明改进的内容，并以feat，fix或者docs开头，要求统一以英文描述改动内容"
+    }
+  }
+}
