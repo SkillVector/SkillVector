@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="216 216 592 592" width="512" height="512">
+  <defs>
+    <clipPath id="sv-clip-upper">
+      <path d="M 273.92 752.58 Q 260.00 764.00 258.23 746.09 L 237.96 540.68 Q 231.68 476.99 277.16 431.97 L 458.45 252.51 Q 481.19 230.00 481.35 262.00 L 482.65 517.08 Q 482.97 581.08 433.49 621.68 Z"/>
+    </clipPath>
+    <clipPath id="sv-clip-lower">
+      <path d="M 277.91 765.77 Q 260.00 764.00 271.42 750.08 L 402.32 590.51 Q 442.92 541.03 506.92 541.35 L 762.00 542.65 Q 794.00 542.81 771.49 565.55 L 592.03 746.84 Q 547.01 792.32 483.32 786.04 Z"/>
+    </clipPath>
+    <clipPath id="sv-clip-core">
+      <path d="M 277.04 758.19 Q 260.00 764.00 265.81 746.96 L 342.58 521.78 Q 363.87 459.31 424.59 433.42 L 686.37 321.80 Q 713.96 310.04 702.20 337.63 L 590.58 599.41 Q 564.69 660.13 502.22 681.42 Z"/>
+    </clipPath>
+
+    <linearGradient id="sv-grad-upper" x1="260" y1="764" x2="481" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B0764"/>
+      <stop offset="42%" stop-color="#6D28D9"/>
+      <stop offset="82%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#C4B5FD"/>
+    </linearGradient>
+
+    <linearGradient id="sv-grad-lower" x1="260" y1="764" x2="794" y2="543" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#172554"/>
+      <stop offset="42%" stop-color="#1D4ED8"/>
+      <stop offset="82%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#93C5FD"/>
+    </linearGradient>
+
+    <linearGradient id="sv-grad-core" x1="260" y1="764" x2="714" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0C4A6E"/>
+      <stop offset="45%" stop-color="#0891B2"/>
+      <stop offset="82%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#CFFAFE"/>
+    </linearGradient>
+
+    <linearGradient id="sv-inter-wings" x1="260" y1="764" x2="548" y2="476" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#312E81"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+
+    <linearGradient id="sv-inter-upper" x1="260" y1="764" x2="563" y2="362" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4338CA"/>
+      <stop offset="48%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#E0E7FF"/>
+    </linearGradient>
+
+    <linearGradient id="sv-inter-lower" x1="260" y1="764" x2="662" y2="461" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0369A1"/>
+      <stop offset="48%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+
+    <linearGradient id="sv-triple-core" x1="260" y1="764" x2="540" y2="484" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="38%" stop-color="#BAE6FD"/>
+      <stop offset="78%" stop-color="#F0F9FF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+
+    <linearGradient id="sv-rim-upper" x1="260" y1="764" x2="481" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DDD6FE" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#DDD6FE" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F5F3FF" stop-opacity="0.62"/>
+    </linearGradient>
+
+    <linearGradient id="sv-rim-lower" x1="260" y1="764" x2="794" y2="543" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BFDBFE" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#BFDBFE" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#EFF6FF" stop-opacity="0.62"/>
+    </linearGradient>
+
+    <linearGradient id="sv-rim-core" x1="260" y1="764" x2="714" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#BAE6FD" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+
+  <g>
+    <path d="M 273.92 752.58 Q 260.00 764.00 258.23 746.09 L 237.96 540.68 Q 231.68 476.99 277.16 431.97 L 458.45 252.51 Q 481.19 230.00 481.35 262.00 L 482.65 517.08 Q 482.97 581.08 433.49 621.68 Z" fill="url(#sv-grad-upper)"/>
+    <path d="M 277.91 765.77 Q 260.00 764.00 271.42 750.08 L 402.32 590.51 Q 442.92 541.03 506.92 541.35 L 762.00 542.65 Q 794.00 542.81 771.49 565.55 L 592.03 746.84 Q 547.01 792.32 483.32 786.04 Z" fill="url(#sv-grad-lower)"/>
+    <g clip-path="url(#sv-clip-upper)">
+      <path d="M 277.91 765.77 Q 260.00 764.00 271.42 750.08 L 402.32 590.51 Q 442.92 541.03 506.92 541.35 L 762.00 542.65 Q 794.00 542.81 771.49 565.55 L 592.03 746.84 Q 547.01 792.32 483.32 786.04 Z" fill="url(#sv-inter-wings)" fill-opacity="0.85"/>
+    </g>
+    <path d="M 277.04 758.19 Q 260.00 764.00 265.81 746.96 L 342.58 521.78 Q 363.87 459.31 424.59 433.42 L 686.37 321.80 Q 713.96 310.04 702.20 337.63 L 590.58 599.41 Q 564.69 660.13 502.22 681.42 Z" fill="url(#sv-grad-core)"/>
+    <g clip-path="url(#sv-clip-core)">
+      <path d="M 273.92 752.58 Q 260.00 764.00 258.23 746.09 L 237.96 540.68 Q 231.68 476.99 277.16 431.97 L 458.45 252.51 Q 481.19 230.00 481.35 262.00 L 482.65 517.08 Q 482.97 581.08 433.49 621.68 Z" fill="url(#sv-inter-upper)" fill-opacity="0.92"/>
+    </g>
+    <g clip-path="url(#sv-clip-core)">
+      <path d="M 277.91 765.77 Q 260.00 764.00 271.42 750.08 L 402.32 590.51 Q 442.92 541.03 506.92 541.35 L 762.00 542.65 Q 794.00 542.81 771.49 565.55 L 592.03 746.84 Q 547.01 792.32 483.32 786.04 Z" fill="url(#sv-inter-lower)" fill-opacity="0.92"/>
+    </g>
+    <g clip-path="url(#sv-clip-core)">
+      <g clip-path="url(#sv-clip-upper)">
+        <path d="M 277.91 765.77 Q 260.00 764.00 271.42 750.08 L 402.32 590.51 Q 442.92 541.03 506.92 541.35 L 762.00 542.65 Q 794.00 542.81 771.49 565.55 L 592.03 746.84 Q 547.01 792.32 483.32 786.04 Z" fill="url(#sv-triple-core)"/>
+      </g>
+    </g>
+    <path d="M 273.92 752.58 Q 260.00 764.00 258.23 746.09 L 237.96 540.68 Q 231.68 476.99 277.16 431.97 L 458.45 252.51 Q 481.19 230.00 481.35 262.00 L 482.65 517.08 Q 482.97 581.08 433.49 621.68 Z" fill="none" stroke="url(#sv-rim-upper)" stroke-width="2.5"/>
+    <path d="M 277.91 765.77 Q 260.00 764.00 271.42 750.08 L 402.32 590.51 Q 442.92 541.03 506.92 541.35 L 762.00 542.65 Q 794.00 542.81 771.49 565.55 L 592.03 746.84 Q 547.01 792.32 483.32 786.04 Z" fill="none" stroke="url(#sv-rim-lower)" stroke-width="2.5"/>
+    <path d="M 277.04 758.19 Q 260.00 764.00 265.81 746.96 L 342.58 521.78 Q 363.87 459.31 424.59 433.42 L 686.37 321.80 Q 713.96 310.04 702.20 337.63 L 590.58 599.41 Q 564.69 660.13 502.22 681.42 Z" fill="none" stroke="url(#sv-rim-core)" stroke-width="3"/>
+  </g>
+</svg>
