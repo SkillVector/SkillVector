@@ -44,7 +44,7 @@ HTTP handler 只负责校验输入、调用业务服务并映射响应；权限�
 - 前缀：`/api/v1`；JSON 使用 `snake_case` 字段，时间统一为 UTC RFC 3339。
 - 成功响应直接返回资源或分页对象；错误统一为 `{ "error": { "code": "...", "message": "...", "request_id": "..." } }`。不向客户端返回 SQL、供应商原始错误或堆栈。
 - 列表接口使用 `limit`、`cursor`（或小数据量下的 `page`、`page_size`）；限制单页最大值。创建/变更接口校验所有者和角色。
-- 需要登录的路由使用 `Authorization: Bearer <access_token>`。教师路由额外要求 `teacher` 角色；企业侧功能可先由教师代为操作，避免首期引入不必要的企业账号流程。
+- `/api/v1` 的登录与邮件激活允许匿名访问，其他业务路由统一要求 `Authorization: Bearer <access_token>`，按服务端账号角色和资源归属授权；不开放自助注册。超级管理员在独立的内网监听端口通过 `/admin` 管理全部账号、配置前端登录地址，并向教职工、招聘者或学生发送激活邮件；管理令牌与业务令牌不互通。教职工也可创建学生及招聘者账号。下表包含规划接口，已实现范围见 [后端说明](../server/README.md)。
 - 下表中的 `{id}` 为 UUID 字符串；错误响应、认证中间件和健康检查不逐项重复列出。
 
 ### 3.1 健康与认证
@@ -53,19 +53,22 @@ HTTP handler 只负责校验输入、调用业务服务并映射响应；权限�
 | --- | --- | --- | --- |
 | `GET` | `/health/live` | 公开 | 进程存活探针，不访问外部 AI 服务 |
 | `GET` | `/health/ready` | 公开/内网 | 检查 SQLite 可用性，供部署探针使用 |
-| `POST` | `/auth/register` | 公开 | 注册学生、教师或校友账号；服务端限定可注册角色，教师角色可配置为管理员审核或邀请制 |
-| `POST` | `/auth/login` | 公开 | 邮箱/用户名与密码登录，返回 access token 和用户信息 |
+| `POST` | `/auth/login` | 公开 | 已开户账号邮箱密码登录；首次须设置新密码才发令牌 |
 | `POST` | `/auth/refresh` | 已登录/refresh token | 可选；轮换 refresh token 并撤销旧 token |
-| `POST` | `/auth/logout` | 已登录 | 撤销当前 refresh token；纯短期 JWT 模式下可由客户端丢弃 token |
+| `POST` | `/auth/logout` | 已登录 | 撤销当前业务会话 |
 | `GET` | `/me` | 已登录 | 获取当前账号资料和角色 |
 | `PATCH` | `/me` | 已登录 | 修改姓名、年级、专业、毕业状态、意向岗位等资料 |
+| `GET` | `/teacher/students` | 教师 | 查询本人导入的学生 |
+| `POST` | `/teacher/students/import` | 教师 | 批量创建学生账号，初始密码仅当次返回 |
+| `PATCH` | `/teacher/students/{id}` | 所属教师 | 停用或启用学生账号，停用时撤销其业务会话 |
+| `POST` | `/teacher/recruiters` | 教师 | 创建并分发招聘者账号及一次性初始密码 |
 
 ### 3.2 岗位需求与技能
 
 | 方法 | 路由 | 访问 | 用途 |
 | --- | --- | --- | --- |
-| `GET` | `/jobs` | 已登录 | 浏览岗位；支持关键词、地点、来源和分页筛选 |
-| `POST` | `/jobs` | 已登录 | 教师、学生或校友录入企业岗位；记录创建者和来源 |
+| `GET` | `/jobs` | 已登录 | 师生分页浏览全部岗位；招聘者仅查看本人发布的岗位 |
+| `POST` | `/jobs` | 招聘者 | 发布企业招聘信息，由服务端记录创建者 |
 | `GET` | `/jobs/{job_id}` | 已登录 | 查看岗位详情及最近一次 AI 技能分析 |
 | `PATCH` | `/jobs/{job_id}` | 创建者/教师 | 编辑岗位描述和结构化信息 |
 | `DELETE` | `/jobs/{job_id}` | 创建者/教师 | 软删除或归档岗位，保留引用该岗位的历史面试和推荐数据 |
@@ -110,8 +113,8 @@ HTTP handler 只负责校验输入、调用业务服务并映射响应；权限�
 | `POST` | `/interviews/{interview_id}/complete` | 所有者 | 完成面试并生成专业能力、表达和改进建议反馈 |
 | `GET` | `/interviews/{interview_id}/transcript` | 所有者 | 查看文字记录和反馈；录音/录像默认不持久化 |
 | `DELETE` | `/interviews/{interview_id}` | 所有者 | 删除会话及关联记录 |
-| `GET` | `/assistant/conversations` | 已登录 | 列出全站共用的助手会话 |
-| `POST` | `/assistant/conversations` | 已登录 | 创建助手会话，可关联当前岗位、简历或技能页面 |
+| `GET` | `/assistant/conversations` | 师生 | 列出本人的助手会话 |
+| `POST` | `/assistant/conversations` | 师生 | 创建本人的助手会话 |
 | `GET` | `/assistant/conversations/{conversation_id}/messages` | 所有者 | 获取对话记录 |
 | `POST` | `/assistant/conversations/{conversation_id}/messages` | 所有者 | 发送消息；支持 SSE 流式回答，可传 `context_ref` 引用授权范围内的业务数据 |
 | `DELETE` | `/assistant/conversations/{conversation_id}` | 所有者 | 删除会话及消息 |
@@ -135,9 +138,11 @@ HTTP handler 只负责校验输入、调用业务服务并映射响应；权限�
 
 | 表 | 关键字段与关系 |
 | --- | --- |
-| `users` | `id`、唯一 `email`、`password_hash`、`role`（student/teacher/alumni）、`display_name`、`major`、`grade`、`graduation_year`、`created_at`、`updated_at`、`disabled_at` |
+| `users` | `id`、唯一 `email`、`password_hash`、`role`（student/teacher/recruiter，旧数据保留 alumni）、`display_name`、`student_no`、`teacher_id`、`must_change_password`、`activation_hash`、`activation_expires_at`、`email_verified_at`、`major`、`grade`、`graduation_year`、`created_at`、`updated_at`、`disabled_at` |
+| `login_settings` | 单条记录，`frontend_url` 为激活后登录地址 |
+| `sessions` | `token_hash`、`user_id`、`expires_at`；存储有效业务会话 |
 | `refresh_tokens`（可选） | `id`、`user_id`、`token_hash`、`expires_at`、`revoked_at`；仅 refresh-token 模式使用 |
-| `jobs` | `id`、`created_by`、`company_name`、`title`、`description`、`location`、`source`、`status`、时间戳、`archived_at` |
+| `jobs` | `id`、`created_by`、`company_name`、`title`、`description`、`location`、`contact`、`created_at` |
 | `job_analyses` | `id`、`job_id`、`model`、`prompt_version`、`status`、`result_json`、`error_code`、`created_at`；保留历史版本 |
 | `skills` | `id`、唯一 `name`、`category`、`description` |
 | `job_skill_requirements` | `job_analysis_id`、`skill_id` 或未映射技能名、`importance`、`is_required`、`evidence`；组合唯一约束 |
@@ -175,7 +180,7 @@ SQLite 文件和导出目录都属于敏感数据：部署时限制文件权限�
 ### 5.2 首期必须实施
 
 1. **强制用户认证和逐资源授权。** AI 路由必须要求有效 token；业务数据只能引用当前用户有权访问的简历、岗位和会话。教师功能另做角色授权。禁止匿名模型调用。
-2. **服务端限流与额度。** 按用户 ID、IP 和功能设置分钟级速率、并发请求数、日请求数/ token 数上限；对注册、登录也单独限流。SQLite `ai_usage` 持久化每日用量，在事务中检查并占用额度；启动时限制并发 AI 请求数。额度耗尽返回 `429` 和 `Retry-After`。
+2. **服务端限流与额度。** 按用户 ID、IP 和功能设置分钟级速率、并发请求数、日请求数/ token 数上限；对登录单独限流，账号创建权限由内网管理接口和教职工路由限制。SQLite `ai_usage` 持久化每日用量，在事务中检查并占用额度；启动时限制并发 AI 请求数。额度耗尽返回 `429` 和 `Retry-After`。
 3. **限制请求规模和成本。** 限制 JSON body 大小、消息长度、上下文轮数、上传文件大小、生成 token 上限、请求超时和并发数。客户端只能选择产品允许的功能参数，不能自行设定高价模型、无限 token 或采样参数范围。
 4. **供应商密钥隔离。** 密钥由部署注入，不进入源码或前端；开发、演示、生产使用不同密钥，配置最小权限和供应商侧消费告警/硬限额，支持快速轮换。日志和 tracing 对授权头、密钥和个人内容脱敏。
 5. **流式响应受控。** SSE 连接要求认证；设置最大流时长、空闲超时、并发上限和客户端断连取消上游请求。不要让断开的连接继续消耗模型费用。
@@ -184,7 +189,7 @@ SQLite 文件和导出目录都属于敏感数据：部署时限制文件权限�
 
 ### 5.3 反代与实时会话的补充措施
 
-- 如果产品只面向本校用户，可在注册时使用学校邮箱验证或教师邀请码；教师账号采用管理员审核。匿名访客不调用有成本的 AI 功能。
+- 管理端口默认仅监听回环地址，可通过空 `ADMIN_BIND_ADDRESS` 关闭；启动时生成只保留在内存中的 64 字符随机管理密钥，本机同账号 CLI 可查看或在线重置，不允许配置固定密钥。公网代理不得转发管理端口；跨主机访问须经受限内网 HTTPS 入口。匿名访客不调用有成本的 AI 功能。
 - 限制允许的 `Host` 和反向代理转发头来源；部署网关只信任已知代理写入的 `X-Forwarded-For`，不直接信任客户端伪造的转发头。应用和网关都执行请求体、超时和速率限制。
 - 可对高成本操作增加短时、单次使用、绑定用户和用途的服务端签发 nonce；这能降低重放，但不能替代用户认证，持有有效用户会话的人仍可能转发请求。
 - WebRTC 临时凭据必须短时有效、仅能访问特定面试房间并限制发布/订阅权限；禁止发放可调用通用 AI 或管理供应商资源的长期凭据。
@@ -208,11 +213,11 @@ SQLite 文件和导出目录都属于敏感数据：部署时限制文件权限�
 
 ## 7. 实施顺序与课程项目交付
 
-1. **基础服务：** Axum 启动、配置、SQLite 迁移、统一错误和日志、健康检查、注册登录与角色授权。
+1. **基础服务：** Axum 启动、配置、SQLite 迁移、统一错误和日志、健康检查、登录、运维创建教职工、教职工开户学生与招聘者，以及角色授权。
 2. **学生核心数据：** 用户资料、岗位录入/浏览、技能字典与自评、项目经历。
 3. **AI 与简历：** 岗位技能解析、简历生成/编辑、Typst PDF 导出、AI 用量和限流。
 4. **模拟面试：** 多轮问答、反馈、WebRTC 供应商临时凭据和文字记录；按实际音视频供应商接入能力实现。
 5. **教师推荐：** 候选人技能匹配、解释理由、定制简历和批量 PDF 下载。
 6. **可选扩展：** 招聘数据自动采集、题库测评与能力画像、成长路径、标杆案例、教师学情分析和学校报告，按课程时间与真实数据来源决定是否实施。
 
-首期验收应覆盖：学生和教师可注册/登录且权限正确；岗位分析结果能转为结构化技能要求；学生技能和项目可进入可编辑简历并导出 A4 PDF；面试至少支持真实的音频或视频交互并能生成反馈；教师能按岗位筛选候选人并批量导出已授权简历；AI 调用具备服务端密钥隔离、认证、限流、额度、超时和用量记录。
+首期验收应覆盖：教职工账号可由超级管理员创建；已开户学生、招聘者和教职工可以登录且权限正确；招聘者可提交企业岗位需求；岗位分析结果能转为结构化技能要求；学生技能和项目可进入可编辑简历并导出 A4 PDF；面试至少支持真实的音频或视频交互并能生成反馈；教师能按岗位筛选候选人并批量导出已授权简历；AI 调用具备服务端密钥隔离、认证、限流、额度、超时和用量记录。
