@@ -1,0 +1,23 @@
+[Unit]
+Description=SkillVector API and local administration
+After=network.target
+
+[Service]
+User=skillvector
+Group=skillvector
+StateDirectory=skillvector
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/skillvector
+EnvironmentFile=/etc/skillvector/production.env
+ExecStart=/opt/skillvector/current/skillvector-server
+Restart=always
+RestartSec=5
+TimeoutStopSec=75
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,164 @@
+#!/usr/bin/python3 -I
+import getpass
+import os
+import pathlib
+import re
+import subprocess
+import sys
+from urllib.parse import urlsplit
+
+SERVER = "/opt/skillvector/current/skillvector-server"
+ENV = pathlib.Path("/etc/skillvector/production.env")
+DEFAULT_SQLITE = "sqlite:///var/lib/skillvector/skillvector.db"
+DB_KEYS = ("DATABASE_TYPE", "DATABASE_URL", "DATABASE_USERNAME", "DATABASE_PASSWORD", "DATABASE_AUTH_TOKEN")
+SCHEMES = {
+    "sqlite": ("sqlite",), "postgres": ("postgres", "postgresql"),
+    "mysql": ("mysql",), "mariadb": ("mariadb", "mysql"),
+    "libsql": ("libsql", "https", "http"), "turso": ("libsql", "https"),
+}
+CONSOLE_ACTIONS = {
+    42: ("db", "set"), 43: ("db", "status"), 44: ("db", "reset"),
+    45: ("smtp", "set"), 46: ("smtp", "status"), 47: ("smtp", "clear"),
+}
+
+def database_settings(action):
+    changes = dict.fromkeys(DB_KEYS)
+    if action == "reset":
+        changes.update(DATABASE_TYPE="sqlite", DATABASE_URL=DEFAULT_SQLITE)
+        return changes
+    kind = input("Database (sqlite/postgres/mysql/mariadb/libsql/turso): ").strip().lower()
+    if kind == "postgresql":
+        kind = "postgres"
+    if kind not in SCHEMES:
+        raise ValueError("Unsupported database type")
+    url = getpass.getpass("Connection URL: ")
+    if kind == "sqlite":
+        valid = url.startswith("sqlite:") and url[7:].lstrip("/").split("?", 1)[0]
+    else:
+        parsed = urlsplit(url)
+        valid = (parsed.scheme in SCHEMES[kind] and parsed.hostname and not parsed.fragment
+                 and parsed.port != 0)
+        if kind in ("libsql", "turso"):
+            valid = valid and parsed.username is None and not parsed.query
+            if parsed.scheme == "http":
+                valid = valid and parsed.hostname in ("localhost", "127.0.0.1", "::1")
+    if not valid or url.strip() != url:
+        raise ValueError("URL does not match database type")
+    changes.update(DATABASE_TYPE=kind, DATABASE_URL=url)
+    if kind in ("postgres", "mysql", "mariadb"):
+        changes["DATABASE_USERNAME"] = input("Database username (optional): ").strip() or None
+        changes["DATABASE_PASSWORD"] = getpass.getpass("Database password (optional): ") or None
+    elif kind in ("libsql", "turso"):
+        token = getpass.getpass("libSQL auth token (optional): ")
+        if any(not 33 <= ord(ch) <= 126 for ch in token):
+            raise ValueError("Invalid libSQL auth token")
+        changes["DATABASE_AUTH_TOKEN"] = token or None
+    return changes
+
+def command(argv):
+    return subprocess.run(argv, check=False).returncode
+
+def read_env():
+    return ENV.read_text() if ENV.exists() else ""
+
+def values(text):
+    result = {}
+    for line in text.splitlines():
+        match = re.fullmatch(r'([A-Z_]+)="((?:[^"\\]|\\.)*)"', line)
+        if match:
+            raw = match.group(2)
+            result[match.group(1)] = re.sub(r'\\([\\"nrt])', lambda m: {"n": "\n", "r": "\r", "t": "\t"}.get(m.group(1), m.group(1)), raw)
+        else:
+            match = re.fullmatch(r"([A-Z_]+)=(.*)", line)
+            if match:
+                result[match.group(1)] = match.group(2)
+    return result
+
+def quote(value):
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + '"'
+
+def update(changes):
+    old = read_env()
+    lines = old.splitlines()
+    keys = set(changes)
+    lines = [line for line in lines if not any(re.match(r"^" + re.escape(k) + r"=", line) for k in keys)]
+    lines.extend(k + "=" + quote(v) for k, v in changes.items() if v is not None)
+    temp = ENV.with_name(ENV.name + ".tmp." + str(os.getpid()))
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(lines) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(temp, ENV)
+    os.chmod(ENV, 0o600)
+
+def health():
+    import time
+    for _ in range(30):
+        try:
+            import urllib.request
+            with urllib.request.urlopen("http://127.0.0.1:3000/health/ready", timeout=2) as r:
+                if r.status == 200: return True
+        except Exception:
+            pass
+        time.sleep(1)
+    return False
+
+def manage(kind, action):
+    import fcntl
+    ENV.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with open("/run/lock/skillvector-config.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        text = read_env()
+        env = values(text)
+        keys = ("SMTP_HOST", "SMTP_PORT", "SMTP_FROM", "SMTP_USERNAME", "SMTP_PASSWORD")
+        if action == "status":
+            if kind == "smtp":
+                print("SMTP: " + ("configured" if env.get("SMTP_HOST") else "not configured"))
+            else:
+                scheme = env.get("DATABASE_URL", DEFAULT_SQLITE).partition(":")[0].lower()
+                kind = env.get("DATABASE_TYPE") or {"postgresql": "postgres", "https": "libsql", "http": "libsql"}.get(scheme, scheme)
+                print("Database: " + (kind if kind in SCHEMES else "unknown"))
+            return 0
+        changes = {}
+        if kind == "smtp" and action == "set":
+            changes = {"SMTP_HOST": input("SMTP host: "), "SMTP_PORT": input("SMTP port [587]: ") or "587", "SMTP_FROM": input("From address: "), "SMTP_USERNAME": input("SMTP username (optional): "), "SMTP_PASSWORD": getpass.getpass("SMTP password (blank to clear): ")}
+        elif kind == "smtp":
+            changes = {k: None for k in keys}
+        else:
+            try:
+                changes = database_settings(action)
+            except ValueError:
+                print("Invalid database type, URL or credentials. Configuration unchanged.", file=sys.stderr)
+                return 2
+        if input("Apply and restart service? [y/N] ").lower() != "y": return 1
+        backup = text
+        update(changes)
+        if command(["/usr/bin/systemctl", "restart", "skillvector.service"]) or not health():
+            temp = ENV.with_name(ENV.name + ".restore." + str(os.getpid()))
+            fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w") as f: f.write(backup)
+            os.replace(temp, ENV)
+            command(["/usr/bin/systemctl", "restart", "skillvector.service"])
+            print("Restart failed; previous configuration restored.", file=sys.stderr)
+            return 1
+        print("Configuration updated; service is healthy.")
+        return 0
+
+def main():
+    if len(sys.argv) == 1:
+        result = command(["/usr/bin/sudo", "-u", "skillvector", "--", "/usr/bin/env", "ADMIN_RUNTIME_DIR=/var/lib/skillvector/admin-run", SERVER, "console"])
+        if result not in CONSOLE_ACTIONS:
+            return result
+        kind, action = CONSOLE_ACTIONS[result]
+    elif len(sys.argv) == 3 and tuple(sys.argv[1:]) in CONSOLE_ACTIONS.values():
+        kind, action = sys.argv[1:]
+    elif len(sys.argv) == 4 and sys.argv[1] == "--manage" and tuple(sys.argv[2:]) in CONSOLE_ACTIONS.values():
+        return manage(sys.argv[2], sys.argv[3])
+    else:
+        print("usage: skillvector [db set|status|reset | smtp set|status|clear]", file=sys.stderr)
+        return 2
+    return command(["/usr/bin/sudo", "/usr/bin/python3", "-I", __file__, "--manage", kind, action])
+
+if __name__ == "__main__":
+    sys.exit(main())
