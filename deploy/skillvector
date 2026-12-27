@@ -5,6 +5,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import termios
 from urllib.parse import urlsplit
 
 SERVER = "/opt/skillvector/current/skillvector-server"
@@ -20,6 +21,52 @@ CONSOLE_ACTIONS = {
     42: ("db", "set"), 43: ("db", "status"), 44: ("db", "reset"),
     45: ("smtp", "set"), 46: ("smtp", "status"), 47: ("smtp", "clear"),
 }
+
+def smtp_password():
+    fd = sys.stdin.fileno()
+    original = termios.tcgetattr(fd)
+    mode = termios.tcgetattr(fd)
+    mode[3] &= ~(termios.ECHO | termios.ICANON | termios.IEXTEN)
+    mode[6][termios.VMIN] = 1
+    mode[6][termios.VTIME] = 0
+    password = []
+    try:
+        termios.tcsetattr(fd, termios.TCSANOW, mode)
+        # Keep pasted newlines inside the password prompt, away from confirmation.
+        print("\033[?2004hSMTP password (paste or type, blank to clear): ", end="", flush=True)
+        while True:
+            char = sys.stdin.read(1)
+            if char in ("", "\x04"):
+                raise EOFError
+            if char in ("\r", "\n"):
+                return "".join(password)
+            if char in ("\x08", "\x7f", "\x15"):
+                count = len(password) if char == "\x15" else min(1, len(password))
+                if count:
+                    del password[-count:]
+                    print("\b \b" * count, end="", flush=True)
+                continue
+            if char == "\033":
+                for expected in "[200~":
+                    if sys.stdin.read(1) != expected:
+                        raise ValueError
+                end = "\033[201~"
+                paste = ""
+                while not paste.endswith(end):
+                    part = sys.stdin.read(1)
+                    if part in ("", "\x04"):
+                        raise EOFError
+                    paste += part
+                char = paste.removesuffix(end).rstrip("\r\n")
+                if not char.isprintable():
+                    raise ValueError
+            elif not char.isprintable():
+                continue
+            password.extend(char)
+            print("*" * len(char), end="", flush=True)
+    finally:
+        termios.tcsetattr(fd, termios.TCSAFLUSH, original)
+        print("\033[?2004l", flush=True)
 
 def database_settings(action):
     changes = dict.fromkeys(DB_KEYS)
@@ -122,7 +169,23 @@ def manage(kind, action):
             return 0
         changes = {}
         if kind == "smtp" and action == "set":
-            changes = {"SMTP_HOST": input("SMTP host: "), "SMTP_PORT": input("SMTP port [587]: ") or "587", "SMTP_FROM": input("From address: "), "SMTP_USERNAME": input("SMTP username (optional): "), "SMTP_PASSWORD": getpass.getpass("SMTP password (blank to clear): ")}
+            if not sys.stdin.isatty() or not sys.stdout.isatty():
+                print("Use a private terminal (ssh -t) for SMTP setup.", file=sys.stderr)
+                return 2
+            try:
+                changes = {
+                    "SMTP_HOST": input("SMTP host: "),
+                    "SMTP_PORT": input("SMTP port [587]: ") or "587",
+                    "SMTP_FROM": input("From address: "),
+                    "SMTP_USERNAME": input("SMTP username (optional): "),
+                    "SMTP_PASSWORD": smtp_password(),
+                }
+            except (EOFError, KeyboardInterrupt):
+                print("Cancelled. Configuration unchanged.", file=sys.stderr)
+                return 1
+            except ValueError:
+                print("Paste a single line. Configuration unchanged.", file=sys.stderr)
+                return 2
         elif kind == "smtp":
             changes = {k: None for k in keys}
         else:
